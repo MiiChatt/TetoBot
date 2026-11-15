@@ -24,4 +24,4 @@ async def register(interaction: discord.Interaction, nickname: str):
 async def on_ready():
     await tree.sync()
 
-client.run("MTU3MTYzNTI2ODA0ODUyMzMzNA.Ga8jpV.Vqr9uLC-Aa8aWwTXl8SLxxLqItG6GqgH4K3XMg")
+client.run("MTU3MTYzNTI2ODA0ODUyMzMzNA.G2OF9F.F5EQ7tA7N0AqBJ-3M4sU-6lX1FJ2cm0vHHAQ6s")
