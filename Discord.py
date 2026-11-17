@@ -10,7 +10,7 @@ tree = app_commands.CommandTree(client)
 async def register(interaction: discord.Interaction, nickname: str):
     # Minecraft names: 3-16 characters, letters, numbers and _
     if not re.fullmatch(r"[A-Za-z0-9_]{3,16}", nickname):
-        await interaction.response.send_message("No es un nombre vZlido de Minecraft", ephemeral=True)
+        await interaction.response.send_message("No es un nombre valido de Minecraft", ephemeral=True)
         return
 
     with MCRcon("127.0.0.1", "something-long-and-secret", port=25575) as mc:
@@ -24,4 +24,4 @@ async def register(interaction: discord.Interaction, nickname: str):
 async def on_ready():
     await tree.sync()
 
-client.run("MTU3MTYzNTI2ODA0ODUyMzMzNA.G2OF9F.F5EQ7tA7N0AqBJ-3M4sU-6lX1FJ2cm0vHHAQ6s")
+client.run("MTU3MTYzNTI2ODA0ODUyMzMzNA.GGCAxK.NcOZas0omcnPkuyVAZDAYipNfkLGuThJLwgyXE")
