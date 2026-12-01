@@ -5,6 +5,9 @@ import importlib
 import discord
 from discord import app_commands
 
+loop_enabled = {}
+current_audio = {}
+
 try:
     MCRcon = getattr(importlib.import_module("mcrcon"), "MCRcon")
 except ImportError:
@@ -110,7 +113,10 @@ async def stop(interaction: discord.Interaction):
         await interaction.followup.send("Teto is not in your voice channel, tee-hee!")
         return
 
+    loop_enabled[interaction.guild.id] = False
+
     voice_client.stop()
+    print("connected:", voice_client.is_connected(), "| playing", voice_client.is_playing())
     await interaction.followup.send("Teto stops singing now. Teto hopes you enjoyed her voice!")
 
 @tree.command(name="leave", description="Teto leaves the voice channel")
@@ -126,7 +132,35 @@ async def leave(interaction: discord.Interaction):
         await interaction.followup.send("Teto is not actually in your voice channel, tee-hee!")
         return
 
+    loop_enabled[interaction.guild.id] = False
+
     await voice_client.disconnect()
     await interaction.followup.send("Teto will leave you alone now, Teto is sorry...")
+
+@tree.command(name="loop", description="Teto sings the song in non-stop mode!")
+async def loop(interaction: discord.Interaction):
+
+    guild_id = interaction.guild.id
+    loop_enabled[guild_id] = not loop_enabled.get(guild_id, False)
+
+    state = "on" if loop_enabled[guild_id] else "off"
+    await interaction.response.send_message(f"Teto's non-stop mode is now {state}")
+
+    def play_song(voice_client, guild_id, audio_url):
+        current_audio[guild_id] = audio_url
+        ffmpeg_options = {
+            "before_options": "-reconnect 1 -reconnect_streamed 1 -reconnect_delay-max 5",
+            "options": "-vn",
+        }
+        source = discord.FFmpegPCMAudio(audio_url, **ffmpeg_options)
+        voice_client.play(source, after=lambda error: song_finished(voice_client, guild_id, error))
+
+    def song_finished(voice_client, guild_id, error):
+        if error:
+            print(f"Player error: {error}")
+            return
+        
+        if loop_enabled.get(guild_id, False) and voice_client.is_connected():
+            play_song(voice_client, guild_id, current_audio[guild_id])
 
 client.run("MTU3MTYzNTI2ODA0ODUyMzMzNA.GGCAxK.NcOZas0omcnPkuyVAZDAYipNfkLGuThJLwgyXE")
