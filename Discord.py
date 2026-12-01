@@ -126,7 +126,7 @@ async def leave(interaction: discord.Integration):
         await interaction.followup.send("Teto is not actually in your voice channel, tee-hee!")
         return
 
-    voice_client.leave()
-    await interaction.followup.send("Teto will leaev you alone now, Teto is sorry...")
+    await voice_client.dsiconnect()
+    await interaction.followup.send("Teto will leave you alone now, Teto is sorry...")
 
 client.run("MTU3MTYzNTI2ODA0ODUyMzMzNA.GGCAxK.NcOZas0omcnPkuyVAZDAYipNfkLGuThJLwgyXE")
