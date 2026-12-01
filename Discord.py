@@ -39,7 +39,7 @@ async def on_ready():
 async def join(interaction: discord.Interaction):
     if interaction.user.voice is None:
         await interaction.response.send_message("Tee-hee! Teto suggests you should join a" \
-        "voice channel first", ephemeral=True)
+        " voice channel first", ephemeral=True)
         return
     Channel = interaction.user.voice.channel
     await Channel.connect()
@@ -50,7 +50,7 @@ async def play(interaction: discord.Interaction, url: str):
     await interaction.response.defer()
     if interaction.user.voice is None:
         await interaction.followup.send("Tee-hee! Teto suggests you should join a" \
-        "voice channel first")
+        " voice channel first")
         return
 
     voice_client = interaction.guild.voice_client
@@ -95,6 +95,23 @@ async def testsound(interaction: discord.Interaction):
 
     await asyncio.sleep(3)
     print("connected:", voice_client.is_connected(), "| playing:", voice_client.is_playing())
-    await interaction.followup.send("Test started")    
+    await interaction.followup.send("Test started")  
+
+@tree.command(name= "stop", description= "Teto stops singing in the voice channel")
+async def stop(interaction: discord.Interaction):
+    await interaction.response.defer()
+
+    if interaction.user.voice is None:
+        await interaction.followup.send("Join a voice channel first!")
+        return
+
+    voice_client = interaction.guild.voice_client
+    if voice_client is None:
+        await interaction.followup.send("Teto is not in your voice channel, tee-hee!")
+        return
+
+    voice_client.stop()
+    await interaction.followup.send("Teto stops singing now. Teto hopes you enjoyed her voice!")
+
 
 client.run("MTU3MTYzNTI2ODA0ODUyMzMzNA.GGCAxK.NcOZas0omcnPkuyVAZDAYipNfkLGuThJLwgyXE")
