@@ -114,7 +114,7 @@ async def stop(interaction: discord.Interaction):
     await interaction.followup.send("Teto stops singing now. Teto hopes you enjoyed her voice!")
 
 @tree.command(name="leave", description="Teto leaves the voice channel")
-async def leave(interaction: discord.Integration):
+async def leave(interaction: discord.Interaction):
     await interaction.response.defer()
 
     if interaction.user.voice is None:
