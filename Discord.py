@@ -113,5 +113,20 @@ async def stop(interaction: discord.Interaction):
     voice_client.stop()
     await interaction.followup.send("Teto stops singing now. Teto hopes you enjoyed her voice!")
 
+@tree.command(name="leave", description="Teto leaves the voice channel")
+async def leave(interaction: discord.Integration):
+    await interaction.response.defer()
+
+    if interaction.user.voice is None:
+        await interaction.followup.send("Join a voice channel first!")
+        return
+
+    voice_client = interaction.guild.voice_client
+    if voice_client is None:
+        await interaction.followup.send("Teto is not actually in your voice channel, tee-hee!")
+        return
+
+    voice_client.leave()
+    await interaction.followup.send("Teto will leaev you alone now, Teto is sorry...")
 
 client.run("MTU3MTYzNTI2ODA0ODUyMzMzNA.GGCAxK.NcOZas0omcnPkuyVAZDAYipNfkLGuThJLwgyXE")
