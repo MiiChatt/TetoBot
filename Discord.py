@@ -160,8 +160,9 @@ def song_finished(voice_client, guild_id, error):
         print("Loop is on, playing the song")
         play_song(voice_client, guild_id, current_audio[guild_id])
 
-@tree.command(name="volume", description="Teto sings louder or softr, Tteto guesses...")
-async def volume(interaction: discord.Interaction):
+@tree.command(name="volume", description="Teto sings louder or softer, Teto guesses...")
+async def volume(interaction: discord.Interaction, volume: int):
+    await interaction.response.defer()
 
     if interaction.user.voice is None:
         await interaction.followup.send("Join a voice channel first!")
@@ -170,9 +171,20 @@ async def volume(interaction: discord.Interaction):
     if interaction.guild.voice_client is None:
         await interaction.followup.send("Teto is not in your voice channel, tee-hee!")
         return
+    
+    if not interaction.guild.voice_client.is_playing():
+        await interaction.followup.send("Teto ain't singing right now... Suggest Teto a song to chant!")
+        return
 
-    # IDK how to make a volume command yet, this is just a draft lol.
-    await interaction.response.send_message("Teto feels like she is singing at the perfect volume, tee-hee! Teto promises she clearly is working on making a volume commaand. " \
-    "Teto really promises she is working on it, tee-hee!")
+    if volume < 0 or volume > 100:
+        await interaction.followup.send("Teto thinks Teto is not able to sing even louder or softer... " \
+        "Be kind to Teto.")
+        return
+
+    source = discord.PCMVolumeTransformer(discord.FFmpegPCMAudio(audio_url, **ffmpeg_options))
+
+    interaction.guild.voice_client.source.volume = volume / 100
+    await interaction.followup.send(f"Teto now sings at her {volume}%")
+    print(f"volume {volume}%")
 
 client.run("MTU3MTYzNTI2ODA0ODUyMzMzNA.GGCAxK.NcOZas0omcnPkuyVAZDAYipNfkLGuThJLwgyXE")
