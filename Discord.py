@@ -4,8 +4,6 @@ import yt_dlp
 import importlib
 import discord
 from discord import app_commands
-import sys
-print(sys.version)
 
 loop_enabled = {}
 current_audio = {}
@@ -13,20 +11,19 @@ current_audio = {}
 try:
     MCRcon = getattr(importlib.import_module("mcrcon"), "MCRcon")
 except ImportError:
-    MCRcon = None   # Optional dependency: run `python -m pip install mcrcon` to enable whitelist commands
+    MCRcon = None
 
 client = discord.Client(intents=discord.Intents.default())
 tree = app_commands.CommandTree(client)
 
-@tree.command(name="register", description="<Minecraft Nickname>")
+@tree.command(name="register", description="<Minecraft Nickname>") #Este comando esat sin acabar porque esta hecho para añadirlo a la whitelist de un servidor.
 async def register(interaction: discord.Interaction, nickname: str):
-    # Minecraft names: 3-16 characters, letters, numbers and _
     if not re.fullmatch(r"[A-Za-z0-9_]{3,16}", nickname):
-        await interaction.response.send_message("No es un nombre valido de Minecraft", ephemeral=True)
+        await interaction.response.send_message("Is not a valid Minecraft nickname.", ephemeral=True)
         return
 
     if MCRcon is None:
-        await interaction.response.send_message("El soporte para comandos de whitelist no esta habilitado.", ephemeral=True)
+        await interaction.response.send_message("The support of the whitelist is not enabled.", ephemeral=True)
         return
 
     with MCRcon("127.0.0.1", "something-long-and-secret", port=25575) as mc:
