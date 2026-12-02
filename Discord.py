@@ -160,4 +160,19 @@ def song_finished(voice_client, guild_id, error):
         print("Loop is on, playing the song")
         play_song(voice_client, guild_id, current_audio[guild_id])
 
+@tree.command(name="volume", description="Teto sings louder or softr, Tteto guesses...")
+async def volume(interaction: discord.Interaction):
+
+    if interaction.user.voice is None:
+        await interaction.followup.send("Join a voice channel first!")
+        return
+
+    if interaction.guild.voice_client is None:
+        await interaction.followup.send("Teto is not in your voice channel, tee-hee!")
+        return
+
+    # IDK how to make a volume command yet, this is just a draft lol.
+    await interaction.response.send_message("Teto feels like she is singing at the perfect volume, tee-hee! Teto promises she clearly is working on making a volume commaand. " \
+    "Teto really promises she is working on it, tee-hee!")
+
 client.run("MTU3MTYzNTI2ODA0ODUyMzMzNA.GGCAxK.NcOZas0omcnPkuyVAZDAYipNfkLGuThJLwgyXE")
