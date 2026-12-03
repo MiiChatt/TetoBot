@@ -67,6 +67,7 @@ async def join(interaction: discord.Interaction):
 @tree.command(name="play", description="Teto plays a song from a link, teto guesses...")
 async def play(interaction: discord.Interaction, url: str):
     await interaction.response.defer()
+
     if interaction.user.voice is None:
         await interaction.followup.send("Tee-hee! Teto suggests you should join a" \
         " voice channel first")
@@ -86,9 +87,10 @@ async def play(interaction: discord.Interaction, url: str):
 
     info = await asyncio.to_thread(get_info)
     audio_url = info["url"]
+    user_agent = info.get("http_headers", {}).get("User-Agent", "")
 
     await interaction.followup.send("Teto is now singing, yay!")
-    play_song(voice_client, interaction.guild.id, audio_url)
+    play_song(voice_client, interaction.guild.id, audio_url, user_agent)
     
     await asyncio.sleep(3)
     print("connected:", voice_client.is_connected(), "| playing:", voice_client.is_playing())
@@ -127,9 +129,13 @@ async def stop(interaction: discord.Interaction):
         return
     
     loop_enabled[interaction.guild.id] = False
+    
     voice_client.stop()
     print("connected:", voice_client.is_connected(), "| playing", voice_client.is_playing())
-    await interaction.followup.send("Teto stops singing now. Teto hopes you enjoyed her voice!")
+    if not voice_client.is_playing():
+        print("Song was stopped")
+        await interaction.followup.send("Teto stops singing now. Teto hopes you enjoyed her voice!")
+        return
 
 @tree.command(name="leave", description="Teto leaves the voice channel")
 async def leave(interaction: discord.Interaction):
@@ -159,11 +165,14 @@ async def loop(interaction: discord.Interaction):
     state = "on" if loop_enabled[guild_id] else "off"
     await interaction.response.send_message(f"Teto's non-stop mode is now {state}")
 
-def play_song(voice_client, guild_id, audio_url):
+def play_song(voice_client, guild_id, audio_url, user_agent=""):
     current_audio[guild_id] = audio_url
     ffmpeg_options = {"options": "-vn"}
     if audio_url.startswith("http"):
         ffmpeg_options["before_options"] = "-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5"
+
+    if user_agent:
+        ffmpeg_options["before_options"] = ffmpeg_options.get("before_options", "")
     
     source = discord.PCMVolumeTransformer(discord.FFmpegPCMAudio(audio_url, **ffmpeg_options))
     voice_client.play(source, after=lambda error: song_finished(voice_client, guild_id, error))
@@ -176,6 +185,15 @@ def song_finished(voice_client, guild_id, error):
     if loop_enabled.get(guild_id, False) and voice_client.is_connected():
         print("Loop is on, playing the song")
         play_song(voice_client, guild_id, current_audio[guild_id])
+        return
+
+async def fade(source, start, end, seconds=1.5, steps=15):
+    step_size = (end - start) / steps
+    for i in range(steps):
+        source.volume = start + step_size * (i + 1)
+        print(f"Volume: {source.volume:.2f}", end="\r", flush=True)
+        await asyncio.sleep(seconds / steps)
+    source.volume = end
 
 @tree.command(name="volume", description="Teto sings louder or softer, Teto guesses...")
 async def volume(interaction: discord.Interaction, volume: int):
@@ -202,22 +220,66 @@ async def volume(interaction: discord.Interaction, volume: int):
     await interaction.followup.send(f"Teto now sings at her {volume}%")
     print(f"volume {volume}%")
 
-#@tree.command(name="pause", description="Teto pauses her singing temporarily, oh...")
-#async def pause(interaction: discord.Interaction):
-    #await interaction.response.defer()
+@tree.command(name="pause", description="Teto pauses her singing temporarily, oh...")
+async def pause(interaction: discord.Interaction):
+    await interaction.response.defer()
 
-    #if interaction.user.voice is None:
-        #await interaction.followup.send("Join a voice channel first!")
-        #return
+    if interaction.user.voice is None:
+        await interaction.followup.send("Join a voice channel first!")
+        return
 
-    #if interaction.guild.voice_client is None:
-        #await interaction.followup.semd("Teto is not in your voice channel, tee-hee!")
-        #return
+    if interaction.guild.voice_client is None:
+        await interaction.followup.send("Teto is not in your voice channel, tee-hee!")
+        return
 
-    #if not interaction.guild.voice_client.is_playing():
-        #await interaction.followup.send("Teto can't pause because Teto is not singing")
-        #return
+    if not interaction.guild.voice_client.is_playing():
+        await interaction.followup.send("Teto can't pause because Teto is not singing")
+        return
 
-    #pause code here 
+    voice_client = interaction.guild.voice_client
+    if voice_client is not None and voice_client.is_playing():
+        source = voice_client.source
+        original = source.volume
+        await fade(source, original, 0.0)
+        voice_client.pause()
+        source.volume = original
+        await interaction.followup.send("Teto takes a little break to drink healthy water...")
 
+        print("Is playing?", voice_client.is_playing())
+        if not voice_client.is_playing():
+            print("Pause is on")
+            return
+    else:
+        await interaction.followup.send("Teto isn't singing right now")
+        return
+
+@tree.command(name="resume", description="Teto resumes her singing!")
+async def resume(interaction: discord.Interaction):
+    await interaction.response.defer()
+
+    if interaction.user.voice is None:
+        await interaction.followup.send("Join a voice channel first!")
+        return
+
+    if interaction.guild.voice_client is None:
+        await interaction.followup.send("Teto is not in your voice channel, tee-hee!")
+        return
+
+    voice_client = interaction.guild.voice_client
+    if voice_client.is_paused():
+        source = voice_client.source
+        original = source.volume
+        source.volume = 0.0
+        voice_client.resume()
+        await interaction.followup.send("Teto has already drunk water, Teto will continue singing!")
+        await fade(source, 0.0, original)
+
+        print("Is paused?", voice_client.is_paused())
+        if voice_client.is_paused() is False:
+            print("Song resumed")
+            return
+    else:
+        await interaction.followup.send("Teto isn't taking her break from singing currently, tee-hee!")
+        return
+    
 client.run(token)
