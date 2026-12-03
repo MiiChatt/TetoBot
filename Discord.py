@@ -4,6 +4,23 @@ import yt_dlp
 import importlib
 import discord
 from discord import app_commands
+import os
+from pathlib import Path
+from dotenv import load_dotenv 
+import sys
+from importlib.metadata import version
+print("python:", sys.executable)
+print("davey:", version("davey"), "| PyNaCl:", version("PyNaCl"), "| discord.py:", version("discord.py"))
+
+load_dotenv(dotenv_path=Path(__file__).resolve().parent / "TetoBot.env", override=True)
+
+token = os.getenv("DISCORD_TOKEN")
+rcon_host = os.getenv("RCON_HOST", "127.0.0.1")
+rcon_port = int(os.getenv("RCON_PORT", "25575"))
+rcon_password = os.getenv("RCON_PASSWORD", "")
+
+if not token:
+    raise RuntimeError("DISCORD_TOKEN is missing from enviroment or .env")
 
 loop_enabled = {}
 current_audio = {}
@@ -26,7 +43,7 @@ async def register(interaction: discord.Interaction, nickname: str):
         await interaction.response.send_message("The support of the whitelist is not enabled.", ephemeral=True)
         return
 
-    with MCRcon("127.0.0.1", "something-long-and-secret", port=25575) as mc:
+    with MCRcon(rcon_host, rcon_password, rcon_port) as mc:
         mc.command(f"whitelist add {nickname}")
 
     role = discord.utils.get(interaction.guild.roles, name="Player")
@@ -90,8 +107,8 @@ async def testsound(interaction: discord.Interaction):
     if voice_client is None:
         voice_client = await interaction.user.voice.channel.connect()
 
-    play_song(voice_client, interaction.guild.id, "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3")
-
+    play_song(voice_client, interaction.guild.id, "c:/Users/Chris/Desktop/Blue.mp3")
+    
     await asyncio.sleep(3)
     print("connected:", voice_client.is_connected(), "| playing:", voice_client.is_playing())
     await interaction.followup.send("Test started")  
@@ -144,11 +161,11 @@ async def loop(interaction: discord.Interaction):
 
 def play_song(voice_client, guild_id, audio_url):
     current_audio[guild_id] = audio_url
-    ffmpeg_options = {
-        "before_options": "-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5",
-        "options": "-vn",
-    }
-    source = discord.FFmpegPCMAudio(audio_url, **ffmpeg_options)
+    ffmpeg_options = {"options": "-vn"}
+    if audio_url.startswith("http"):
+        ffmpeg_options["before_options"] = "-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5"
+    
+    source = discord.PCMVolumeTransformer(discord.FFmpegPCMAudio(audio_url, **ffmpeg_options))
     voice_client.play(source, after=lambda error: song_finished(voice_client, guild_id, error))
 
 def song_finished(voice_client, guild_id, error):
@@ -181,10 +198,26 @@ async def volume(interaction: discord.Interaction, volume: int):
         "Be kind to Teto.")
         return
 
-    source = discord.PCMVolumeTransformer(discord.FFmpegPCMAudio(audio_url, **ffmpeg_options))
-
     interaction.guild.voice_client.source.volume = volume / 100
     await interaction.followup.send(f"Teto now sings at her {volume}%")
     print(f"volume {volume}%")
 
-client.run("MTU3MTYzNTI2ODA0ODUyMzMzNA.GGCAxK.NcOZas0omcnPkuyVAZDAYipNfkLGuThJLwgyXE")
+#@tree.command(name="pause", description="Teto pauses her singing temporarily, oh...")
+#async def pause(interaction: discord.Interaction):
+    #await interaction.response.defer()
+
+    #if interaction.user.voice is None:
+        #await interaction.followup.send("Join a voice channel first!")
+        #return
+
+    #if interaction.guild.voice_client is None:
+        #await interaction.followup.semd("Teto is not in your voice channel, tee-hee!")
+        #return
+
+    #if not interaction.guild.voice_client.is_playing():
+        #await interaction.followup.send("Teto can't pause because Teto is not singing")
+        #return
+
+    #pause code here 
+
+client.run(token)
