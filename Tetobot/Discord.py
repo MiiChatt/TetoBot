@@ -24,6 +24,7 @@ if not token:
 
 loop_enabled = {}
 current_audio = {}
+volume_level = {}
 
 try:
     MCRcon = getattr(importlib.import_module("mcrcon"), "MCRcon")
@@ -79,18 +80,22 @@ async def play(interaction: discord.Interaction, url: str):
     if voice_client is None:
         voice_client = await interaction.user.voice.channel.connect()
 
-    options = {"format": "bestaudio/best", "noplaylist": True, "remote_components": ["ejs:github"]}
+    options = {
+        "format": "bestaudio/best", 
+        "noplaylist": True, 
+        "remote_components": ["ejs:github"],
+        "outtmpl": "downloads/%(id)s.%(ext)s"
+    }
 
     def get_info():
         with yt_dlp.YoutubeDL(options) as ydl:
-            return ydl.extract_info(url, download=False)
+            info = ydl.extract_info(url, download=True)
+            return ydl.prepare_filename(info)
 
-    info = await asyncio.to_thread(get_info)
-    audio_url = info["url"]
-    user_agent = info.get("http_headers", {}).get("User-Agent", "")
+    file_path = await asyncio.to_thread(get_info)
 
     await interaction.followup.send("Teto is now singing, yay!")
-    play_song(voice_client, interaction.guild.id, audio_url, user_agent)
+    play_song(voice_client, interaction.guild.id, file_path)
     
     await asyncio.sleep(3)
     print("connected:", voice_client.is_connected(), "| playing:", voice_client.is_playing())
@@ -165,16 +170,16 @@ async def loop(interaction: discord.Interaction):
     state = "on" if loop_enabled[guild_id] else "off"
     await interaction.response.send_message(f"Teto's non-stop mode is now {state}")
 
-def play_song(voice_client, guild_id, audio_url, user_agent=""):
+def play_song(voice_client, guild_id, audio_url):
     current_audio[guild_id] = audio_url
     ffmpeg_options = {"options": "-vn"}
     if audio_url.startswith("http"):
         ffmpeg_options["before_options"] = "-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5"
 
-    if user_agent:
-        ffmpeg_options["before_options"] = ffmpeg_options.get("before_options", "")
-    
-    source = discord.PCMVolumeTransformer(discord.FFmpegPCMAudio(audio_url, **ffmpeg_options))
+    source = discord.PCMVolumeTransformer(
+        discord.FFmpegPCMAudio(audio_url, **ffmpeg_options, stderr=sys.stderr),
+        volume=volume_level.get(guild_id, 1.0),
+    )
     voice_client.play(source, after=lambda error: song_finished(voice_client, guild_id, error))
 
 def song_finished(voice_client, guild_id, error):
@@ -216,6 +221,7 @@ async def volume(interaction: discord.Interaction, volume: int):
         "Be kind to Teto.")
         return
 
+    volume_level[interaction.guild.id] = volume / 100
     interaction.guild.voice_client.source.volume = volume / 100
     await interaction.followup.send(f"Teto now sings at her {volume}%")
     print(f"volume {volume}%")
@@ -281,5 +287,18 @@ async def resume(interaction: discord.Interaction):
     else:
         await interaction.followup.send("Teto isn't taking her break from singing currently, tee-hee!")
         return
+
+@tree.command(name="shuffle", description="Teto will randomly sing songs")
+async def shuffle(interaction: discord.Interaction):
+    await interaction.response.defer()
+
+    if interaction.user.voice is None:
+        await interaction.followup.send("Join a voice channel first!")
+        return
+
+    if interaction.guild.voice_client is None:
+        await interaction.followup.send("Tteto is not in your voice channel, tee-hee!")
+        return
+    
     
 client.run(token)
