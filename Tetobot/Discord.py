@@ -10,6 +10,7 @@ from pathlib import Path
 from dotenv import load_dotenv 
 import sys
 from importlib.metadata import version
+
 print("python:", sys.executable)
 print("davey:", version("davey"), "| PyNaCl:", version("PyNaCl"), "| discord.py:", version("discord.py"))
 
@@ -308,18 +309,32 @@ async def lplay(interaction: discord.Interaction, query: str):
         await interaction.followup.send("Join a voice channel first!")
         return
 
+    query = query.strip()
+
     player = interaction.guild.voice_client
     if player is None:
         player = await interaction.user.voice.channel.connect(cls=wavelink.Player)
 
-    tracks = await wavelink.Playable.search(query)
+    try:
+        tracks = await wavelink.Playable.search(query, source=None)
+    except Exception as exc:
+        print(f"Lavalink track search failed: {exc}")
+        await interaction.followup.send("Teto couldn't reach Lavalink while looking for that track. Please try again.")
+        return
+
     if not tracks:
         await interaction.followup.send("Teto found nothing, tee-hee!")
         return
-    
+
     track = tracks[0]
-    await player.play(track)
-    await interaction.followup.send(f"Now playimg: {track.title}") 
+    try:
+        await player.play(track)
+    except Exception as exc:
+        print(f"Lavalink playback failed: {exc}")
+        await interaction.followup.send("Teto couldn't start that track. The Lavalink node may need a restart.")
+        return
+
+    await interaction.followup.send(f"Now playing: {track.title}") 
 
 #fuck this shit
 
