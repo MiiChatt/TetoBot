@@ -5,6 +5,7 @@ import importlib
 import discord
 from discord import app_commands
 import os
+import wavelink
 from pathlib import Path
 from dotenv import load_dotenv 
 import sys
@@ -18,9 +19,13 @@ token = os.getenv("DISCORD_TOKEN")
 rcon_host = os.getenv("RCON_HOST", "127.0.0.1")
 rcon_port = int(os.getenv("RCON_PORT", "25575"))
 rcon_password = os.getenv("RCON_PASSWORD", "")
+lavalink_password = os.getenv("LAVALINK_PASSWORD", "")
 
 if not token:
     raise RuntimeError("DISCORD_TOKEN is missing from enviroment or .env")
+
+if not lavalink_password:
+    raise RuntimeError("LAVALINK_PASSWORD is missing from environment or .env")
 
 loop_enabled = {}
 current_audio = {}
@@ -53,7 +58,14 @@ async def register(interaction: discord.Interaction, nickname: str):
 
 @client.event
 async def on_ready():
+    if not wavelink.Pool.nodes:
+        node = wavelink.Node(uri="http://127.0.0.1:2333", password=lavalink_password)
+        await wavelink.Pool.connect(nodes=[node], client=client)
     await tree.sync()
+
+@client.event
+async def on_wavelink_node_ready(payload: wavelink.NodeReadyEventPayload):
+    print(f"Lavalink node ready: {payload.node.identifier}")
 
 @tree.command(name="join", description="Teto joins your voice channel")
 async def join(interaction: discord.Interaction):
@@ -288,17 +300,27 @@ async def resume(interaction: discord.Interaction):
         await interaction.followup.send("Teto isn't taking her break from singing currently, tee-hee!")
         return
 
-@tree.command(name="shuffle", description="Teto will randomly sing songs")
-async def shuffle(interaction: discord.Interaction):
+@tree.command(name="lplay", description="like testsound but for lavalink")
+async def lplay(interaction: discord.Interaction, query: str):
     await interaction.response.defer()
 
     if interaction.user.voice is None:
         await interaction.followup.send("Join a voice channel first!")
         return
 
-    if interaction.guild.voice_client is None:
-        await interaction.followup.send("Tteto is not in your voice channel, tee-hee!")
+    player = interaction.guild.voice_client
+    if player is None:
+        player = await interaction.user.voice.channel.connect(cls=wavelink.Player)
+
+    tracks = await wavelink.Playable.search(query)
+    if not tracks:
+        await interaction.followup.send("Teto found nothing, tee-hee!")
         return
     
-    
+    track = tracks[0]
+    await player.play(track)
+    await interaction.followup.send(f"Now playimg: {track.title}") 
+
+#fuck this shit
+
 client.run(token)
