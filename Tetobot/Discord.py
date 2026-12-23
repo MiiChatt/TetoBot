@@ -149,8 +149,8 @@ async def stop(interaction: discord.Interaction):
     loop_enabled[interaction.guild.id] = False
     
     voice_client.stop()
-    print("connected:", voice_client.is_connected(), "| playing", voice_client.is_playing())
-    if not voice_client.is_playing():
+    print("connected:", voice_client.connected(), "| playing", voice_client.playing())
+    if not voice_client.  playing():
         print("Song was stopped")
         await interaction.followup.send("Teto stops singing now. Teto hopes you enjoyed her voice!")
         return
@@ -171,7 +171,7 @@ async def leave(interaction: discord.Interaction):
     loop_enabled[interaction.guild.id] = False
 
     await voice_client.disconnect()
-    print("connected:", voice_client.is_connected())
+    print("connected:", voice_client.connected())
     await interaction.followup.send("Teto will leave you alone now, Teto is sorry...")
 
 @tree.command(name="loop", description="Teto sings the song in non-stop mode!")
