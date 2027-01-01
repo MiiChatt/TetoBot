@@ -183,6 +183,12 @@ async def loop(interaction: discord.Interaction):
     state = "on" if loop_enabled[guild_id] else "off"
     await interaction.response.send_message(f"Teto's non-stop mode is now {state}")
 
+@client.event
+async def on_wavelink_track_end(payload: wavelink.TrackEndEventPayload):
+    player = payload.player
+    if player and payload.reason == "finished" and loop_enabled.get(player.guild.id):
+        await player.play(payload.track)
+
 def play_song(voice_client, guild_id, audio_url):
     current_audio[guild_id] = audio_url
     ffmpeg_options = {"options": "-vn"}
@@ -205,101 +211,63 @@ def song_finished(voice_client, guild_id, error):
         play_song(voice_client, guild_id, current_audio[guild_id])
         return
 
-async def fade(source, start, end, seconds=1.5, steps=15):
-    step_size = (end - start) / steps
-    for i in range(steps):
-        source.volume = start + step_size * (i + 1)
-        print(f"Volume: {source.volume:.2f}", end="\r", flush=True)
+async def fade(player, start, end, seconds=1.5, steps=8):
+    for i in range(1, steps + 1):
+        await player.set_volume(round(start + (end - start) * i / steps))
         await asyncio.sleep(seconds / steps)
-    source.volume = end
+
+async def get_player(interaction):
+    player = interaction.guild.voice_client
+    if interaction.user.voice is None:
+        await interaction.followup.send("Join a voice channel first!")
+    elif not isinstance(player, wavelink.player):
+        await interaction.followup.send("Use /lplay first, tee-hee!")
+    else:
+        return player
+    return None
 
 @tree.command(name="volume", description="Teto sings louder or softer, Teto guesses...")
 async def volume(interaction: discord.Interaction, volume: int):
     await interaction.response.defer()
-
-    if interaction.user.voice is None:
-        await interaction.followup.send("Join a voice channel first!")
+    player = await get_player(interaction)
+    if not player:
         return
-
-    if interaction.guild.voice_client is None:
-        await interaction.followup.send("Teto is not in your voice channel, tee-hee!")
+    if not 0 <= volume <= 100:
+        await interaction.followup.send("Teto can only sing between 0 and 100.")
         return
-    
-    if not interaction.guild.voice_client.is_playing():
-        await interaction.followup.send("Teto ain't singing right now... Suggest Teto a song to chant!")
-        return
-
-    if volume < 0 or volume > 100:
-        await interaction.followup.send("Teto thinks Teto is not able to sing even louder or softer... " \
-        "Be kind to Teto.")
-        return
-
     volume_level[interaction.guild.id] = volume / 100
-    interaction.guild.voice_client.source.volume = volume / 100
+    await player.set_volume(volume)
     await interaction.followup.send(f"Teto now sings at her {volume}%")
-    print(f"volume {volume}%")
 
 @tree.command(name="pause", description="Teto pauses her singing temporarily, oh...")
 async def pause(interaction: discord.Interaction):
     await interaction.response.defer()
-
-    if interaction.user.voice is None:
-        await interaction.followup.send("Join a voice channel first!")
+    player = await get_player(interaction)
+    if not player:
         return
-
-    if interaction.guild.voice_client is None:
-        await interaction.followup.send("Teto is not in your voice channel, tee-hee!")
-        return
-
-    if not interaction.guild.voice_client.is_playing():
-        await interaction.followup.send("Teto can't pause because Teto is not singing")
-        return
-
-    voice_client = interaction.guild.voice_client
-    if voice_client is not None and voice_client.is_playing():
-        source = voice_client.source
-        original = source.volume
-        await fade(source, original, 0.0)
-        voice_client.pause()
-        source.volume = original
-        await interaction.followup.send("Teto takes a little break to drink healthy water...")
-
-        print("Is playing?", voice_client.is_playing())
-        if not voice_client.is_playing():
-            print("Pause is on")
-            return
-    else:
+    if not player.playing or player.paused:
         await interaction.followup.send("Teto isn't singing right now")
         return
+    original = player.volume
+    await fade(player, original, 0)
+    await player.pause(True)
+    await player.set_volume(original)
+    await interaction.followup.send("Teto takes a little break to drink healthy water...")
 
 @tree.command(name="resume", description="Teto resumes her singing!")
 async def resume(interaction: discord.Interaction):
     await interaction.response.defer()
-
-    if interaction.user.voice is None:
-        await interaction.followup.send("Join a voice channel first!")
+    player = await get_player(interaction)
+    if not player:
         return
-
-    if interaction.guild.voice_client is None:
-        await interaction.followup.send("Teto is not in your voice channel, tee-hee!")
+    if not player.paused:
+        await interaction.followup.send("Teto isn't taking a break, tee-hee!")
         return
-
-    voice_client = interaction.guild.voice_client
-    if voice_client.is_paused():
-        source = voice_client.source
-        original = source.volume
-        source.volume = 0.0
-        voice_client.resume()
-        await interaction.followup.send("Teto has already drunk water, Teto will continue singing!")
-        await fade(source, 0.0, original)
-
-        print("Is paused?", voice_client.is_paused())
-        if voice_client.is_paused() is False:
-            print("Song resumed")
-            return
-    else:
-        await interaction.followup.send("Teto isn't taking her break from singing currently, tee-hee!")
-        return
+    original = player.volume
+    await player.set_volume(0)
+    await player.pause(False)
+    await interaction.followup.send("Teto will continue singing!")
+    await fade(player, 0, original)
 
 @tree.command(name="lplay", description="like testsound but for lavalink")
 async def lplay(interaction: discord.Interaction, query: str):
@@ -320,6 +288,7 @@ async def lplay(interaction: discord.Interaction, query: str):
 
     if vc is None:
         player = await channel.connect(cls=wavelink.Player)
+        await player.set_volume(round(volume_level.get(interaction.guild.id, 1.0) * 100))
     else:
         player = vc
         if player.channel != channel:
@@ -352,6 +321,7 @@ async def lplay(interaction: discord.Interaction, query: str):
         label = track.title
 
     try:
+        loop_enabled[interaction.guild.id] = False
         await player.play(track)
     except Exception as exc:
         print(f"Lavalink playback failed: {exc}")
