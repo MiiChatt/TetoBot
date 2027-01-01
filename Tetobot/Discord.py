@@ -310,31 +310,55 @@ async def lplay(interaction: discord.Interaction, query: str):
         return
 
     query = query.strip()
+    channel = interaction.user.voice.channel
+    vc = interaction.guild.voice_client
 
-    player = interaction.guild.voice_client
-    if player is None:
-        player = await interaction.user.voice.channel.connect(cls=wavelink.Player)
+    # If already connected with plain discord.VoiceClient (from /join or /play), swap cleanly for /lplay testing
+    if vc is not None and not isinstance(vc, wavelink.Player):
+        await vc.disconnect(force=True)
+        vc = None
+
+    if vc is None:
+        player = await channel.connect(cls=wavelink.Player)
+    else:
+        player = vc
+        if player.channel != channel:
+            await player.move_to(channel)
 
     try:
-        tracks = await wavelink.Playable.search(query, source=None)
+        if query.startswith(("http://", "https://")):
+            tracks = await wavelink.Playable.search(query)
+        else:
+            tracks = await wavelink.Playable.search(query, source=wavelink.TrackSource.YouTube)
+
+    except wavelink.exceptions.LavalinkLoadException as exc:
+        print(f"Lavalink could not load that: {exc}")
+        await interaction.followup.send("Lavalink couldn't load that link, try another one!")
+        return
     except Exception as exc:
         print(f"Lavalink track search failed: {exc}")
-        await interaction.followup.send("Teto couldn't reach Lavalink while looking for that track. Please try again.")
+        await interaction.followup.send("Teto couldn't reach Lavalink while looking for that track.")
         return
 
     if not tracks:
         await interaction.followup.send("Teto found nothing, tee-hee!")
         return
 
-    track = tracks[0]
+    if isinstance(tracks, wavelink.Playlist):
+        track = tracks.tracks[0]
+        label = f"{tracks.name} — {track.title}"
+    else:
+        track = tracks[0]
+        label = track.title
+
     try:
         await player.play(track)
     except Exception as exc:
         print(f"Lavalink playback failed: {exc}")
-        await interaction.followup.send("Teto couldn't start that track. The Lavalink node may need a restart.")
+        await interaction.followup.send("Teto couldn't start that track.")
         return
 
-    await interaction.followup.send(f"Now playing: {track.title}") 
+    await interaction.followup.send(f"Now playing: {label}")
 
 #fuck this shit
 
