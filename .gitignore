@@ -1,6 +1,7 @@
-Tetobot/TetoBot.env
 Tetobot/application.yml
 Tetobot/logs
 Tetobot/plugins 
 Tetobot/LavaLink.jar
 downloads/Y4nEEZwckuU.webm
+Tetobot/tetobot.env
+*.env
