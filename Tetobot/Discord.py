@@ -148,13 +148,9 @@ async def stop(interaction: discord.Interaction):
     
     loop_enabled[interaction.guild.id] = False
     
-    voice_client.stop()
-    print("connected:", voice_client.connected(), "| playing", voice_client.playing())
-    if not voice_client.  playing():
-        print("Song was stopped")
-        await interaction.followup.send("Teto stops singing now. Teto hopes you enjoyed her voice!")
-        return
-
+    await voice_client.stop()
+    await interaction.followup.send("Teto stops singing now. Teto hopes you enjoyed her voice!")
+    
 @tree.command(name="leave", description="Teto leaves the voice channel")
 async def leave(interaction: discord.Interaction):
     await interaction.response.defer()
@@ -220,7 +216,7 @@ async def get_player(interaction):
     player = interaction.guild.voice_client
     if interaction.user.voice is None:
         await interaction.followup.send("Join a voice channel first!")
-    elif not isinstance(player, wavelink.player):
+    elif not isinstance(player, wavelink.Player):
         await interaction.followup.send("Use /lplay first, tee-hee!")
     else:
         return player
